@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>굿즈샵 · 결제 확인</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="index.html">굿즈<span>샵</span></a>
+    <nav id="nav" aria-label="주요 메뉴"></nav>
+  </header>
+
+  <main>
+    <section class="result" id="box" aria-live="polite">
+      <div class="icon">⏳</div>
+      <h1>결제를 확인하고 있어요</h1>
+      <p class="lead">잠시만 기다려 주세요. 이 창을 닫지 마세요.</p>
+    </section>
+  </main>
+
+  <script>
+    const box = document.getElementById("box");
+
+    function showError(message) {
+      box.innerHTML = `
+        <div class="icon">⚠️</div>
+        <h1>결제를 완료하지 못했어요</h1>
+        <p class="lead">${esc(message)}</p>
+        <div class="actions"><a class="btn" href="index.html">상품으로 돌아가기</a></div>`;
+    }
+
+    (async () => {
+      const user = await renderHeader("");
+      if (!user) return showError("로그인이 풀렸어요. 다시 로그인한 뒤 내 결제내역을 확인해 주세요.");
+
+      // 토스가 주소 뒤에 붙여 준 값들
+      const q = new URLSearchParams(location.search);
+      const body = {
+        paymentKey: q.get("paymentKey"),
+        orderId: q.get("orderId"),
+        amount: Number(q.get("amount")),
+        productId: Number(q.get("productId")),
+      };
+      if (!body.paymentKey || !body.orderId) return showError("결제 정보가 없어요.");
+
+      // 서버(Edge Function)에 최종 승인 요청
+      const { data, error } = await sb.functions.invoke("confirm-payment", { body });
+      if (error) {
+        let message = "잠시 후 다시 시도해 주세요.";
+        try { message = (await error.context.json()).message || message; } catch {}
+        return showError(message);
+      }
+
+      const p = data.payment;
+      box.innerHTML = `
+        <div class="icon">🎉</div>
+        <h1>결제가 완료됐어요</h1>
+        <dl>
+          <dt>상품</dt><dd>${esc(p.product_name)}</dd>
+          <dt>금액</dt><dd>${won(p.amount)}</dd>
+          <dt>주문번호</dt><dd>${esc(p.order_id)}</dd>
+        </dl>
+        <div class="actions">
+          <a class="btn" href="my.html">내 결제내역 보기</a>
+          <a class="btn secondary" href="index.html">쇼핑 계속하기</a>
+        </div>`;
+    })();
+  </script>
+</body>
+</html>

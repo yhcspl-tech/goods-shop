@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>굿즈샵 · 상품</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://js.tosspayments.com/v2/standard"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="index.html">굿즈<span>샵</span></a>
+    <nav id="nav" aria-label="주요 메뉴"></nav>
+  </header>
+
+  <main>
+    <h1>오늘의 굿즈</h1>
+    <p class="lead">마음에 드는 상품을 골라 바로 결제해 보세요.</p>
+    <p class="notice">테스트 결제 모드예요. 결제해도 실제로 돈이 나가지 않아요.</p>
+    <ul class="grid" id="products"><li class="empty">상품을 불러오는 중…</li></ul>
+  </main>
+
+  <script>
+    let products = [];
+    let user = null;
+
+    async function start() {
+      user = await renderHeader("index.html");
+
+      const { data, error } = await sb.from("products").select("*").order("id");
+      const list = document.getElementById("products");
+      if (error) {
+        list.innerHTML = `<li class="empty">상품을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</li>`;
+        return;
+      }
+      products = data;
+      list.innerHTML = products.map((p) => `
+        <li class="product">
+          <img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" referrerpolicy="no-referrer">
+          <div class="product-body">
+            <h2 class="product-name">${esc(p.name)}</h2>
+            <p class="product-price">${won(p.price)}</p>
+            <button type="button" class="btn" data-id="${p.id}">구매하기</button>
+          </div>
+        </li>`).join("");
+
+      list.onclick = (e) => {
+        const btn = e.target.closest("button[data-id]");
+        if (btn) buy(Number(btn.dataset.id), btn);
+      };
+    }
+
+    async function buy(productId, btn) {
+      if (!user) {
+        location.href = "login.html?next=index.html";
+        return;
+      }
+      const product = products.find((p) => p.id === productId);
+      // 주문번호: 결제마다 겹치지 않게 만든다 (토스 규칙: 영문·숫자·-·_ 6~64자)
+      const orderId = "order-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+      const page = (name) => new URL(name, location.href).href;
+
+      btn.disabled = true;
+      try {
+        const payment = TossPayments(TOSS_CLIENT_KEY).payment({ customerKey: user.id });
+        await payment.requestPayment({
+          method: "CARD",
+          amount: { currency: "KRW", value: product.price },
+          orderId,
+          orderName: product.name.slice(0, 100),
+          successUrl: page("success.html?productId=" + product.id),
+          failUrl: page("fail.html"),
+          customerEmail: user.email,
+        });
+      } catch (err) {
+        // 사용자가 결제창을 닫으면 여기로 온다
+        if (err && err.code !== "USER_CANCEL") alert("결제창을 열지 못했어요: " + (err.message || err));
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    start();
+  </script>
+</body>
+</html>

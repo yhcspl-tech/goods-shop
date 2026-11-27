@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>굿즈샵 · 관리자</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="index.html">굿즈<span>샵</span></a>
+    <nav id="nav" aria-label="주요 메뉴"></nav>
+  </header>
+
+  <main>
+    <h1>전체 결제내역</h1>
+    <p class="lead">모든 회원의 결제 기록이에요.</p>
+    <div id="summary"></div>
+    <div id="list"><p class="empty">불러오는 중…</p></div>
+  </main>
+
+  <script>
+    (async () => {
+      const user = await requireUser();
+      if (!user) return;
+      await renderHeader("admin.html");
+
+      const list = document.getElementById("list");
+      // 화면 막기는 편의용이고, 진짜 보호는 DB 보안 규칙(RLS)이 한다
+      if (!isAdmin(user)) {
+        list.innerHTML = `<p class="empty">관리자만 볼 수 있는 페이지예요.</p>`;
+        return;
+      }
+
+      const { data, error } = await sb.from("payments")
+        .select("*").order("created_at", { ascending: false });
+
+      if (error) {
+        list.innerHTML = `<p class="empty">결제내역을 불러오지 못했어요.</p>`;
+        return;
+      }
+      const total = data.reduce((sum, p) => sum + p.amount, 0);
+      document.getElementById("summary").innerHTML = `
+        <div class="summary">
+          <div><span>결제 건수</span><strong>${data.length.toLocaleString("ko-KR")}건</strong></div>
+          <div><span>결제 금액 합계</span><strong>${won(total)}</strong></div>
+        </div>`;
+      list.innerHTML = data.length === 0
+        ? `<p class="empty">아직 결제내역이 없어요.</p>`
+        : paymentsTable(data, true);
+    })();
+  </script>
+</body>
+</html>

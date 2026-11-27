@@ -1,0 +1,337 @@
+/* 굿즈샵 스타일 — 모바일 우선 (작은 화면 기준으로 쓰고, 큰 화면은 @media로 늘린다) */
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css");
+
+:root {
+  --bg: #f7f4ee;
+  --card: #ffffff;
+  --ink: #1f2421;
+  --muted: #6b716c;
+  --line: #e4ded3;
+  --accent: #2f5d50;
+  --accent-ink: #ffffff;
+  --accent-soft: #e5eee9;
+  --danger: #b4412f;
+  --radius: 14px;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+
+a { color: inherit; }
+
+/* ---------- 상단 메뉴 ---------- */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 16px;
+  background: rgba(247, 244, 238, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+.logo span { color: var(--accent); }
+
+#nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+#nav a,
+.nav-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+#nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+#nav .nav-btn { border: 1px solid var(--line); background: var(--card); }
+
+/* ---------- 본문 ---------- */
+main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 16px 56px;
+}
+
+h1 {
+  margin: 4px 0 4px;
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+}
+.lead { margin: 0 0 20px; color: var(--muted); }
+
+.notice {
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.92rem;
+}
+
+/* ---------- 버튼 ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn:hover { filter: brightness(1.08); }
+.btn:disabled { opacity: 0.55; cursor: wait; }
+.btn.secondary { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+
+:focus-visible { outline: 3px solid #e0a84a; outline-offset: 2px; }
+
+/* ---------- 상품 목록 ---------- */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.product {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.product img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  background: #ece7dd;
+}
+.product-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 10px 12px;
+}
+.product-name {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.product-price {
+  margin: 0 0 4px;
+  margin-top: auto;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+/* 아주 좁은 폰(360px 미만)에서는 한 줄에 하나 */
+@media (max-width: 359px) {
+  .grid { grid-template-columns: 1fr; }
+}
+
+/* ---------- 로그인 폼 ---------- */
+.auth {
+  max-width: 420px;
+  margin: 8px auto 0;
+  padding: 20px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 20px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bg);
+}
+.tabs button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+
+label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.95rem; }
+input {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 16px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px; /* 16px 미만이면 아이폰이 화면을 자동 확대한다 */
+}
+input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.hint { margin: -10px 0 16px; color: var(--muted); font-size: 0.85rem; }
+.msg { min-height: 1.5em; margin: 12px 0 0; font-size: 0.92rem; }
+.msg.error { color: var(--danger); }
+
+/* ---------- 결과 상자 (success / fail) ---------- */
+.result {
+  max-width: 480px;
+  margin: 16px auto 0;
+  padding: 28px 20px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line);
+  text-align: center;
+}
+.result .icon { font-size: 2.5rem; line-height: 1; }
+.result h1 { margin-top: 12px; }
+.result dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  margin: 20px 0;
+  text-align: left;
+}
+.result dt { color: var(--muted); }
+.result dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.actions { display: grid; gap: 8px; }
+
+/* ---------- 결제 내역 (폰: 카드 / 넓은 화면: 표) ---------- */
+.summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.summary div {
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.summary span { display: block; color: var(--muted); font-size: 0.85rem; }
+.summary strong { font-size: 1.2rem; }
+
+.pay-table { width: 100%; border-collapse: collapse; }
+.pay-table thead { display: none; }
+.pay-table tr {
+  display: block;
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.pay-table td {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.pay-table td::before {
+  content: attr(data-label);
+  flex-shrink: 0;
+  color: var(--muted);
+  text-align: left;
+}
+.cell-amount { font-weight: 800; }
+.cell-order { font-size: 0.8rem; color: var(--muted); }
+
+.empty {
+  padding: 40px 16px;
+  border-radius: var(--radius);
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ---------- 태블릿 (600px 이상) ---------- */
+@media (min-width: 600px) {
+  .top { padding: 8px 24px; }
+  main { padding: 28px 24px 64px; }
+  h1 { font-size: 1.75rem; }
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .product-body { padding: 12px 14px 14px; }
+  .product-name { font-size: 0.98rem; }
+  .actions { grid-template-columns: 1fr 1fr; }
+  .summary { max-width: 480px; }
+}
+
+/* ---------- PC (960px 이상) ---------- */
+@media (min-width: 960px) {
+  .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+  .product { transition: transform .15s ease, box-shadow .15s ease; }
+  .product:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(31, 36, 33, .08); }
+
+  .pay-table { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; border-collapse: separate; border-spacing: 0; }
+  .pay-table thead { display: table-header-group; }
+  .pay-table tr { display: table-row; margin: 0; padding: 0; border: 0; border-radius: 0; }
+  .pay-table th, .pay-table td { display: table-cell; padding: 14px 16px; text-align: left; border-bottom: 1px solid var(--line); }
+  .pay-table th { background: #faf8f3; color: var(--muted); font-size: 0.88rem; font-weight: 600; }
+  .pay-table tbody tr:last-child td { border-bottom: 0; }
+  .pay-table td::before { content: none; }
+  .pay-table td { overflow-wrap: break-word; }
+  .pay-table td[data-label="결제일시"] { white-space: nowrap; }
+  .pay-table .cell-amount { text-align: right; white-space: nowrap; }
+  .pay-table th:nth-last-child(2) { text-align: right; }
+}

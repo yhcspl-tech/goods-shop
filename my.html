@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>굿즈샵 · 내 결제내역</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="index.html">굿즈<span>샵</span></a>
+    <nav id="nav" aria-label="주요 메뉴"></nav>
+  </header>
+
+  <main>
+    <h1>내 결제내역</h1>
+    <p class="lead" id="who"></p>
+    <div id="list"><p class="empty">불러오는 중…</p></div>
+  </main>
+
+  <script>
+    (async () => {
+      const user = await requireUser();
+      if (!user) return;
+      await renderHeader("my.html");
+      document.getElementById("who").textContent = user.email + " 님의 결제 기록이에요.";
+
+      // 관리자도 이 페이지에서는 자기 것만 보도록 user_id로 한 번 더 거른다
+      const { data, error } = await sb.from("payments")
+        .select("*").eq("user_id", user.id).order("created_at", { ascending: false });
+
+      const list = document.getElementById("list");
+      if (error) {
+        list.innerHTML = `<p class="empty">결제내역을 불러오지 못했어요.</p>`;
+      } else if (data.length === 0) {
+        list.innerHTML = `<div class="empty"><p>아직 결제한 상품이 없어요.</p><a class="btn" href="index.html" style="max-width:240px">상품 보러 가기</a></div>`;
+      } else {
+        list.innerHTML = paymentsTable(data, false);
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>굿즈샵 · 로그인</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="index.html">굿즈<span>샵</span></a>
+    <nav id="nav" aria-label="주요 메뉴"></nav>
+  </header>
+
+  <main>
+    <section class="auth">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-login" aria-selected="true">로그인</button>
+        <button type="button" role="tab" id="tab-signup" aria-selected="false">회원가입</button>
+      </div>
+
+      <form id="form" novalidate>
+        <label for="email">이메일</label>
+        <input id="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com">
+
+        <label for="password">비밀번호</label>
+        <input id="password" type="password" autocomplete="current-password" required minlength="6" placeholder="6자 이상">
+        <p class="hint" id="pw-hint" hidden>비밀번호는 6자 이상이면 돼요.</p>
+
+        <button type="submit" class="btn" id="submit">로그인</button>
+        <p class="msg" id="msg" role="status"></p>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    let mode = "login"; // "login" 또는 "signup"
+    const $ = (id) => document.getElementById(id);
+    const next = new URLSearchParams(location.search).get("next") || "index.html";
+    // 다른 사이트로 튕겨 나가지 않도록, 우리 페이지 이름만 허용
+    const nextPage = /^[a-z]+\.html$/.test(next) ? next : "index.html";
+
+    function setMode(m) {
+      mode = m;
+      $("tab-login").setAttribute("aria-selected", m === "login");
+      $("tab-signup").setAttribute("aria-selected", m === "signup");
+      $("submit").textContent = m === "login" ? "로그인" : "회원가입";
+      $("password").autocomplete = m === "login" ? "current-password" : "new-password";
+      $("pw-hint").hidden = m === "login";
+      showMsg("");
+    }
+
+    function showMsg(text, isError) {
+      $("msg").textContent = text;
+      $("msg").className = "msg" + (isError ? " error" : "");
+    }
+
+    // Supabase 영어 오류를 쉬운 한국어로
+    function friendly(message) {
+      if (/Invalid login credentials/i.test(message)) return "이메일 또는 비밀번호가 맞지 않아요.";
+      if (/already registered|already exists/i.test(message)) return "이미 가입된 이메일이에요. 로그인해 주세요.";
+      if (/Password should be/i.test(message)) return "비밀번호는 6자 이상이어야 해요.";
+      if (/invalid/i.test(message) && /email/i.test(message)) return "이메일 주소를 다시 확인해 주세요.";
+      if (/rate limit|too many/i.test(message)) return "잠시 후 다시 시도해 주세요.";
+      return "문제가 생겼어요: " + message;
+    }
+
+    $("tab-login").onclick = () => setMode("login");
+    $("tab-signup").onclick = () => setMode("signup");
+
+    $("form").onsubmit = async (e) => {
+      e.preventDefault();
+      const email = $("email").value.trim();
+      const password = $("password").value;
+      if (!email || !email.includes("@")) return showMsg("이메일을 입력해 주세요.", true);
+      if (password.length < 6) return showMsg("비밀번호는 6자 이상이어야 해요.", true);
+
+      $("submit").disabled = true;
+      showMsg(mode === "login" ? "로그인 중…" : "가입 중…");
+
+      const { data, error } = mode === "login"
+        ? await sb.auth.signInWithPassword({ email, password })
+        : await sb.auth.signUp({ email, password });
+
+      $("submit").disabled = false;
+      if (error) return showMsg(friendly(error.message), true);
+      if (!data.session) return showMsg("이미 가입된 이메일일 수 있어요. 로그인해 주세요.", true);
+
+      location.href = nextPage;
+    };
+
+    (async () => {
+      const user = await renderHeader("login.html");
+      if (user) location.href = nextPage; // 이미 로그인되어 있으면 바로 이동
+    })();
+  </script>
+</body>
+</html>
