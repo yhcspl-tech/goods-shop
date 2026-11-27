@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>굿즈샵 · 장바구니</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+</head>
+<body>
+  <header class="top"><div class="top-inner" id="top"></div></header>
+
+  <main>
+    <a class="back" href="index.html">← 쇼핑 계속하기</a>
+    <h1>장바구니</h1>
+    <div id="cart"><p class="empty">불러오는 중…</p></div>
+  </main>
+
+  <!-- 폰에서 화면 아래에 붙어 있는 주문 바 -->
+  <div class="paybar">
+    <div><span>총 결제 금액</span><strong id="total-bar">-</strong></div>
+    <button type="button" class="btn" id="order-bar">주문하기</button>
+  </div>
+
+  <script>
+    let products = {};   // 상품 번호 → 상품 정보 (DB에서 읽음)
+
+    function goOrder() {
+      const cart = getCart();
+      if (cart.length) location.href = "checkout.html?items=" + itemsToString(cart) + "&from=cart";
+    }
+
+    function qtyControl(id, qty) {
+      return `
+        <div class="qty" role="group" aria-label="수량">
+          <button type="button" data-act="minus" data-id="${id}" aria-label="수량 줄이기"${qty <= 1 ? " disabled" : ""}>−</button>
+          <output aria-live="polite">${qty}</output>
+          <button type="button" data-act="plus" data-id="${id}" aria-label="수량 늘리기"${qty >= MAX_QTY ? " disabled" : ""}>+</button>
+        </div>`;
+    }
+
+    // 장바구니 화면 다시 그리기
+    function render(note) {
+      const box = document.getElementById("cart");
+      const cart = getCart();
+
+      if (cart.length === 0) {
+        document.body.classList.remove("has-paybar");
+        box.innerHTML = `
+          ${note ? `<p class="notice-box">${esc(note)}</p>` : ""}
+          <div class="empty">
+            <p>장바구니가 비어 있어요.</p>
+            <a class="btn" href="index.html" style="max-width:240px">상품 보러 가기</a>
+          </div>`;
+        return;
+      }
+
+      document.body.classList.add("has-paybar");
+      let total = 0;
+      const rows = cart.map(({ id, qty }) => {
+        const p = products[id];
+        const lineTotal = p.price * qty;
+        total += lineTotal;
+        return `
+          <li class="cart-row">
+            <img src="${esc(p.image_url)}" alt="" referrerpolicy="no-referrer">
+            <div class="cart-info">
+              <p class="name">${esc(p.name)}</p>
+              <p class="unit">${won(p.price)}</p>
+            </div>
+            <div class="cart-ctrl">
+              ${qtyControl(id, qty)}
+              <span class="line-total">${won(lineTotal)}</span>
+            </div>
+            <button type="button" class="remove-btn" data-act="remove" data-id="${id}" aria-label="${esc(p.name)} 삭제">삭제</button>
+          </li>`;
+      }).join("");
+
+      box.innerHTML = `
+        ${note ? `<p class="notice-box">${esc(note)}</p>` : ""}
+        <div class="cart-layout">
+          <ul class="cart-list">${rows}</ul>
+          <aside class="checkout-side">
+            <section class="panel">
+              <h2 class="panel-title">결제 예정 금액</h2>
+              <dl class="totals">
+                <dt>상품 금액</dt><dd>${won(total)}</dd>
+                <dt>배송비</dt><dd>0원</dd>
+              </dl>
+              <div class="grand"><span>총 결제 금액</span><strong>${won(total)}</strong></div>
+              <button type="button" class="btn pay-btn" id="order">주문하기</button>
+              <p class="fine">주문하기를 누르면 주문/결제 페이지로 이동해요.</p>
+            </section>
+          </aside>
+        </div>`;
+      document.getElementById("total-bar").textContent = won(total);
+      document.getElementById("order").onclick = goOrder;
+    }
+
+    (async () => {
+      await renderHeader("cart.html");
+      document.getElementById("order-bar").onclick = goOrder;
+
+      // 담긴 상품 정보를 DB에서 한 번에 읽는다
+      const cart = getCart();
+      let note = "";
+      if (cart.length) {
+        const { data, error } = await sb.from("products").select("*").in("id", cart.map((x) => x.id));
+        if (error) {
+          document.getElementById("cart").innerHTML = `<p class="empty">장바구니를 불러오지 못했어요. 잠시 후 새로고침해 주세요.</p>`;
+          return;
+        }
+        data.forEach((p) => (products[p.id] = p));
+        // 더 이상 판매하지 않는 상품은 장바구니에서 뺀다
+        const gone = cart.filter((x) => !products[x.id]);
+        if (gone.length) {
+          saveCart(cart.filter((x) => products[x.id]));
+          note = "판매가 끝난 상품 " + gone.length + "개를 장바구니에서 뺐어요.";
+        }
+      }
+      render(note);
+
+      // 수량 +/−, 삭제 (목록 전체에 한 번만 연결)
+      document.getElementById("cart").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-act]");
+        if (!btn) return;
+        const id = Number(btn.dataset.id);
+        const line = getCart().find((x) => x.id === id);
+        if (!line) return;
+        if (btn.dataset.act === "plus") setCartQty(id, line.qty + 1);
+        if (btn.dataset.act === "minus") setCartQty(id, line.qty - 1);
+        if (btn.dataset.act === "remove") {
+          removeFromCart(id);
+          showToast("장바구니에서 뺐어요");
+        }
+        render();
+      });
+    })();
+  </script>
+</body>
+</html>

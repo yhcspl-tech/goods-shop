@@ -40,10 +40,14 @@
         return;
       }
       const total = data.reduce((sum, p) => sum + p.amount, 0);
+      // 판매 수량: 결제마다 상품별 수량(items)을 더한다. 옛 데이터(items 없음)는 1개로 센다
+      const sold = data.reduce((sum, p) =>
+        sum + (Array.isArray(p.items) && p.items.length ? p.items.reduce((s, it) => s + Number(it.qty || 0), 0) : 1), 0);
       document.getElementById("summary").innerHTML = `
         <div class="summary">
           <div><span>결제 건수</span><strong>${data.length.toLocaleString("ko-KR")}건</strong></div>
-          <div><span>결제 금액 합계</span><strong>${won(total)}</strong></div>
+          <div><span>판매 수량</span><strong>${sold.toLocaleString("ko-KR")}개</strong></div>
+          <div class="summary-wide"><span>결제 금액 합계</span><strong>${won(total)}</strong></div>
         </div>`;
       list.innerHTML = data.length === 0
         ? `<p class="empty">아직 결제내역이 없어요.</p>`

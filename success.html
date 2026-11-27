@@ -41,7 +41,7 @@
         paymentKey: q.get("paymentKey"),
         orderId: q.get("orderId"),
         amount: Number(q.get("amount")),
-        productId: Number(q.get("productId")),
+        items: q.get("items") || "",
       };
       if (!body.paymentKey || !body.orderId) return showError("결제 정보가 없어요.");
 
@@ -50,18 +50,24 @@
       if (error) {
         let message = "잠시 후 다시 시도해 주세요.";
         try { message = (await error.context.json()).message || message; } catch {}
-        return showError(message);
+        return showError(message);   // 실패하면 장바구니는 그대로 둔다
       }
 
+      // 장바구니에서 주문했으면, 승인이 끝난 뒤에만 장바구니를 비운다
+      if (q.get("from") === "cart") clearCart();
+
       const p = data.payment;
+      const lines = Array.isArray(p.items) && p.items.length
+        ? p.items.map((it) => `<dt>${esc(it.name)}</dt><dd>${Number(it.qty)}개 · ${won(it.price * it.qty)}</dd>`).join("")
+        : `<dt>${esc(p.product_name)}</dt><dd>${won(p.amount)}</dd>`;
       box.innerHTML = `
         <div class="icon">🎉</div>
         <h1>결제가 완료됐어요</h1>
         <dl>
-          <dt>상품</dt><dd>${esc(p.product_name)}</dd>
-          <dt>금액</dt><dd>${won(p.amount)}</dd>
-          <dt>주문번호</dt><dd>${esc(p.order_id)}</dd>
+          ${lines}
+          <dt class="sum">총 결제 금액</dt><dd class="sum">${won(p.amount)}</dd>
         </dl>
+        <p class="order-no">주문번호 ${esc(p.order_id)}</p>
         <div class="actions">
           <a class="btn" href="my.html">내 결제내역 보기</a>
           <a class="btn secondary" href="index.html">쇼핑 계속하기</a>

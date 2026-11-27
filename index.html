@@ -56,18 +56,31 @@
       document.getElementById("hero-visual").innerHTML = picks.map((p) =>
         `<span class="tile"><img src="${esc(p.image_url)}" alt="" referrerpolicy="no-referrer"></span>`).join("");
 
-      // 상품 카드: [구매하기]를 누르면 주문/결제 페이지로 이동
+      // 상품 카드: [장바구니 담기] 또는 [바로 구매]
       list.innerHTML = data.map((p) => `
         <li class="product">
-          <a class="product-link" href="checkout.html?id=${p.id}">
-            <img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" referrerpolicy="no-referrer">
-            <div class="product-body">
-              <h3 class="product-name">${esc(p.name)}</h3>
-              <p class="product-price">${won(p.price)}</p>
-              <span class="btn">구매하기</span>
+          <img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy" referrerpolicy="no-referrer">
+          <div class="product-body">
+            <h3 class="product-name">${esc(p.name)}</h3>
+            <p class="product-price">${won(p.price)}</p>
+            <div class="card-actions">
+              <button type="button" class="btn secondary" data-action="add" data-id="${p.id}">장바구니 담기</button>
+              <a class="btn" href="checkout.html?items=${p.id}x1">바로 구매</a>
             </div>
-          </a>
+          </div>
         </li>`).join("");
+
+      // 담기 버튼 (목록 전체에 한 번만 연결)
+      list.addEventListener("click", (e) => {
+        const btn = e.target.closest('button[data-action="add"]');
+        if (!btn) return;
+        const id = Number(btn.dataset.id);
+        const before = (getCart().find((x) => x.id === id) || { qty: 0 }).qty;
+        const after = addToCart(id, 1);
+        if (after === 0) showToast("장바구니에는 최대 " + MAX_LINES + "종류까지 담을 수 있어요");
+        else if (after === before) showToast("한 상품은 최대 " + MAX_QTY + "개까지 담을 수 있어요");
+        else showToast("장바구니에 담았어요 (" + after + "개)");
+      });
     })();
   </script>
 </body>

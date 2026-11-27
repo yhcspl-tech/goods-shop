@@ -14,14 +14,14 @@
   <header class="top"><div class="top-inner" id="top"></div></header>
 
   <main>
-    <a class="back" href="index.html">← 상품 목록</a>
+    <a class="back" href="index.html" id="back">← 상품 목록</a>
     <h1>주문/결제</h1>
 
     <div class="checkout" id="checkout">
       <div class="checkout-main">
         <section class="panel">
-          <h2 class="panel-title">주문 상품</h2>
-          <div class="order-item" id="item"><p class="muted">불러오는 중…</p></div>
+          <h2 class="panel-title" id="items-title">주문 상품</h2>
+          <ul class="order-list" id="items"><li class="muted">불러오는 중…</li></ul>
         </section>
 
         <section class="panel">
@@ -61,48 +61,110 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const payButtons = [$("pay"), $("pay-bar")];
-    const setPayEnabled = (on) => payButtons.forEach((b) => (b.disabled = !on));
+    let widgetsReady = false;   // 토스 결제 수단이 그려졌는지
+    let busy = false;           // 결제 진행 중이면 수량·버튼 잠금
+    const setPayEnabled = () => payButtons.forEach((b) => (b.disabled = !widgetsReady || busy));
     const showPayMsg = (text, isError) => {
       $("pay-msg").textContent = text;
       $("pay-msg").className = "pay-msg" + (isError ? " error" : "");
     };
 
+    const q = new URLSearchParams(location.search);
+    const fromCart = q.get("from") === "cart";
+    // 예전 주소(checkout.html?id=3)도 열리게: 3번 상품 1개로 바꿔 처리
+    let order = q.get("items") ? parseItems(q.get("items"))
+              : /^\d{1,6}$/.test(q.get("id") || "") ? [{ id: Number(q.get("id")), qty: 1 }]
+              : null;
+    let products = {};
+    let widgets = null;
+
+    const total = () => order.reduce((sum, x) => sum + products[x.id].price * x.qty, 0);
+
+    function showInvalid(message) {
+      $("checkout").innerHTML = `<div class="empty"><p>${esc(message)}</p><a class="btn" href="index.html" style="max-width:240px">상품 목록으로</a></div>`;
+      document.body.classList.remove("has-paybar");
+    }
+
+    function qtyControl(id, qty) {
+      return `
+        <div class="qty" role="group" aria-label="수량">
+          <button type="button" data-act="minus" data-id="${id}" aria-label="수량 줄이기"${qty <= 1 || busy ? " disabled" : ""}>−</button>
+          <output aria-live="polite">${qty}</output>
+          <button type="button" data-act="plus" data-id="${id}" aria-label="수량 늘리기"${qty >= MAX_QTY || busy ? " disabled" : ""}>+</button>
+        </div>`;
+    }
+
+    // 상품 목록 + 금액 다시 그리기
+    function renderOrder() {
+      $("items-title").textContent = "주문 상품 " + order.length + "종";
+      $("items").innerHTML = order.map(({ id, qty }) => {
+        const p = products[id];
+        return `
+          <li class="order-item">
+            <img src="${esc(p.image_url)}" alt="" referrerpolicy="no-referrer">
+            <div>
+              <p class="order-name">${esc(p.name)}</p>
+              <p class="muted">${won(p.price)}</p>
+              <div class="order-line">
+                ${qtyControl(id, qty)}
+                <span class="line-total">${won(p.price * qty)}</span>
+              </div>
+            </div>
+          </li>`;
+      }).join("");
+      const sum = won(total());
+      $("price").textContent = sum;
+      $("total").textContent = sum;
+      $("total-bar").textContent = sum;
+    }
+
+    // 수량 변경: 화면·주소·장바구니·토스 금액을 함께 맞춘다
+    async function changeQty(id, delta) {
+      const line = order.find((x) => x.id === id);
+      const next = clampQty(line.qty + delta);
+      if (next === line.qty || busy) return;
+      line.qty = next;
+      renderOrder();
+      const url = "checkout.html?items=" + itemsToString(order) + (fromCart ? "&from=cart" : "");
+      history.replaceState(null, "", url);
+      if (fromCart) setCartQty(id, next);
+      if (widgets) await widgets.setAmount({ currency: "KRW", value: total() });
+    }
+
     (async () => {
       const user = await requireUser();
       if (!user) return;
       await renderHeader("");
+      if (fromCart) { $("back").href = "cart.html"; $("back").textContent = "← 장바구니"; }
 
-      // 1) 상품 불러오기
-      const id = Number(new URLSearchParams(location.search).get("id"));
-      const { data: product } = await sb.from("products").select("*").eq("id", id).maybeSingle();
-      if (!product) {
-        $("checkout").innerHTML = `<div class="empty"><p>상품을 찾을 수 없어요.</p><a class="btn" href="index.html" style="max-width:240px">상품 목록으로</a></div>`;
-        document.body.classList.remove("has-paybar");
-        return;
-      }
+      // 1) 주문 정보 확인
+      if (!order) return showInvalid("주문 정보가 올바르지 않아요.");
+      const { data, error } = await sb.from("products").select("*").in("id", order.map((x) => x.id));
+      if (error) return showInvalid("상품을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+      data.forEach((p) => (products[p.id] = p));
+      if (order.some((x) => !products[x.id])) return showInvalid("판매하지 않는 상품이 들어 있어요.");
 
-      $("item").innerHTML = `
-        <img src="${esc(product.image_url)}" alt="" referrerpolicy="no-referrer">
-        <div><p class="order-name">${esc(product.name)}</p><p class="muted">수량 1개</p><p class="order-price">${won(product.price)}</p></div>`;
       $("buyer").textContent = user.email;
-      $("price").textContent = won(product.price);
-      $("total").textContent = won(product.price);
-      $("total-bar").textContent = won(product.price);
+      renderOrder();
+      $("items").addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-act]");
+        if (btn) changeQty(Number(btn.dataset.id), btn.dataset.act === "plus" ? 1 : -1);
+      });
 
       // 2) 토스 결제위젯 그리기 (결제 수단 + 약관)
       if (!TOSS_CLIENT_KEY) {
         showPayMsg("결제 준비 중이에요. 토스 결제 키가 아직 설정되지 않았어요.", true);
         return;
       }
-      let widgets;
       try {
         widgets = TossPayments(TOSS_CLIENT_KEY).widgets({ customerKey: user.id });
-        await widgets.setAmount({ currency: "KRW", value: product.price });
+        await widgets.setAmount({ currency: "KRW", value: total() });
         await Promise.all([
           widgets.renderPaymentMethods({ selector: "#payment-method", variantKey: "DEFAULT" }),
           widgets.renderAgreement({ selector: "#agreement", variantKey: "AGREEMENT" }),
         ]);
-        setPayEnabled(true);
+        widgetsReady = true;
+        setPayEnabled();
       } catch (err) {
         showPayMsg("결제 수단을 불러오지 못했어요: " + (err.message || err), true);
         return;
@@ -111,20 +173,28 @@
       // 3) [결제하기] → 토스 결제 진행 → 성공하면 success.html, 실패하면 fail.html
       const page = (name) => new URL(name, location.href).href;
       async function pay() {
-        setPayEnabled(false);
+        busy = true;
+        setPayEnabled();
+        renderOrder();   // 수량 버튼 잠금
         showPayMsg("");
         try {
+          const amount = total();
+          await widgets.setAmount({ currency: "KRW", value: amount });   // 결제 직전에 금액을 한 번 더 맞춘다
+          const first = products[order[0].id].name;
+          const items = itemsToString(order);
           await widgets.requestPayment({
             orderId: "order-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
-            orderName: product.name.slice(0, 100),
-            successUrl: page("success.html?productId=" + product.id),
+            orderName: (order.length > 1 ? first + " 외 " + (order.length - 1) + "건" : first).slice(0, 100),
+            successUrl: page("success.html?items=" + items + (fromCart ? "&from=cart" : "")),
             failUrl: page("fail.html"),
             customerEmail: user.email,
           });
         } catch (err) {
           if (err && err.code !== "USER_CANCEL") showPayMsg(err.message || "결제를 진행하지 못했어요.", true);
         } finally {
-          setPayEnabled(true);
+          busy = false;
+          setPayEnabled();
+          renderOrder();
         }
       }
       payButtons.forEach((b) => (b.onclick = pay));
