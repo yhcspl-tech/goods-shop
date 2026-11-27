@@ -15,11 +15,16 @@ function isAdmin(user) {
 async function requireUser() {
   const user = await getUser();
   if (!user) {
-    const here = location.pathname.split("/").pop() || "index.html";
+    const here = (location.pathname.split("/").pop() || "index.html") + location.search;
     location.href = "login.html?next=" + encodeURIComponent(here);
     return null;
   }
   return user;
+}
+
+// 로그인 후 돌아갈 주소가 우리 페이지인지 확인 (다른 사이트로 튕기지 않게)
+function safeNext(next) {
+  return /^[a-z]+\.html(\?id=\d+)?$/.test(next || "") ? next : "index.html";
 }
 
 // 29900 → "29,900원"
@@ -40,21 +45,30 @@ function esc(s) {
   })[c]);
 }
 
-// 상단 메뉴 그리기. active: 지금 페이지 이름
+// 상단 헤더 그리기. active: 지금 페이지 이름
+// 폰: 1줄(로고 + 계정) + 2줄(메뉴 탭) / 넓은 화면: 한 줄
 async function renderHeader(active) {
   const user = await getUser();
   const links = [["index.html", "상품"]];
   if (user) links.push(["my.html", "내 결제내역"]);
   if (isAdmin(user)) links.push(["admin.html", "관리자"]);
 
-  const nav = document.getElementById("nav");
-  nav.innerHTML =
-    links.map(([href, label]) =>
-      `<a href="${href}"${href === active ? ' aria-current="page"' : ""}>${label}</a>`
-    ).join("") +
-    (user
-      ? `<button type="button" id="logout" class="nav-btn">로그아웃</button>`
-      : `<a href="login.html" class="nav-btn"${active === "login.html" ? ' aria-current="page"' : ""}>로그인</a>`);
+  const account = user
+    ? `<span class="avatar" title="${esc(user.email)}" aria-hidden="true">${esc(user.email[0].toUpperCase())}</span>
+       <span class="account-email">${esc(user.email)}</span>
+       <button type="button" id="logout" class="account-btn">로그아웃</button>`
+    : `<a href="login.html" class="account-btn primary">로그인</a>`;
+
+  document.getElementById("top").innerHTML = `
+    <a class="logo" href="index.html" aria-label="굿즈샵 홈">
+      <span class="logo-mark" aria-hidden="true">G</span>
+      <span class="logo-text">굿즈샵</span>
+    </a>
+    <nav class="nav-links" aria-label="주요 메뉴">
+      ${links.map(([href, label]) =>
+        `<a href="${href}"${href === active ? ' aria-current="page"' : ""}>${label}</a>`).join("")}
+    </nav>
+    <div class="account">${account}</div>`;
 
   const logout = document.getElementById("logout");
   if (logout) {

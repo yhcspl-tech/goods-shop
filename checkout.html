@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>굿즈샵 · 주문/결제</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://js.tosspayments.com/v2/standard"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+</head>
+<body class="has-paybar">
+  <header class="top"><div class="top-inner" id="top"></div></header>
+
+  <main>
+    <a class="back" href="index.html">← 상품 목록</a>
+    <h1>주문/결제</h1>
+
+    <div class="checkout" id="checkout">
+      <div class="checkout-main">
+        <section class="panel">
+          <h2 class="panel-title">주문 상품</h2>
+          <div class="order-item" id="item"><p class="muted">불러오는 중…</p></div>
+        </section>
+
+        <section class="panel">
+          <h2 class="panel-title">주문자</h2>
+          <p class="buyer" id="buyer"></p>
+        </section>
+
+        <section class="panel">
+          <h2 class="panel-title">결제 수단</h2>
+          <div id="payment-method"></div>
+          <div id="agreement"></div>
+          <p class="pay-msg" id="pay-msg" role="status"></p>
+        </section>
+      </div>
+
+      <aside class="checkout-side">
+        <section class="panel summary-panel">
+          <h2 class="panel-title">결제 금액</h2>
+          <dl class="totals">
+            <dt>상품 금액</dt><dd id="price">-</dd>
+            <dt>배송비</dt><dd>0원</dd>
+          </dl>
+          <div class="grand"><span>총 결제 금액</span><strong id="total">-</strong></div>
+          <button type="button" class="btn pay-btn" id="pay" disabled>결제하기</button>
+          <p class="fine">테스트 결제예요. 실제로 돈이 나가지 않아요.</p>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <!-- 폰에서 화면 아래에 붙어 있는 결제 바 -->
+  <div class="paybar">
+    <div><span>총 결제 금액</span><strong id="total-bar">-</strong></div>
+    <button type="button" class="btn" id="pay-bar" disabled>결제하기</button>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const payButtons = [$("pay"), $("pay-bar")];
+    const setPayEnabled = (on) => payButtons.forEach((b) => (b.disabled = !on));
+    const showPayMsg = (text, isError) => {
+      $("pay-msg").textContent = text;
+      $("pay-msg").className = "pay-msg" + (isError ? " error" : "");
+    };
+
+    (async () => {
+      const user = await requireUser();
+      if (!user) return;
+      await renderHeader("");
+
+      // 1) 상품 불러오기
+      const id = Number(new URLSearchParams(location.search).get("id"));
+      const { data: product } = await sb.from("products").select("*").eq("id", id).maybeSingle();
+      if (!product) {
+        $("checkout").innerHTML = `<div class="empty"><p>상품을 찾을 수 없어요.</p><a class="btn" href="index.html" style="max-width:240px">상품 목록으로</a></div>`;
+        document.body.classList.remove("has-paybar");
+        return;
+      }
+
+      $("item").innerHTML = `
+        <img src="${esc(product.image_url)}" alt="" referrerpolicy="no-referrer">
+        <div><p class="order-name">${esc(product.name)}</p><p class="muted">수량 1개</p><p class="order-price">${won(product.price)}</p></div>`;
+      $("buyer").textContent = user.email;
+      $("price").textContent = won(product.price);
+      $("total").textContent = won(product.price);
+      $("total-bar").textContent = won(product.price);
+
+      // 2) 토스 결제위젯 그리기 (결제 수단 + 약관)
+      if (!TOSS_CLIENT_KEY) {
+        showPayMsg("결제 준비 중이에요. 토스 결제 키가 아직 설정되지 않았어요.", true);
+        return;
+      }
+      let widgets;
+      try {
+        widgets = TossPayments(TOSS_CLIENT_KEY).widgets({ customerKey: user.id });
+        await widgets.setAmount({ currency: "KRW", value: product.price });
+        await Promise.all([
+          widgets.renderPaymentMethods({ selector: "#payment-method", variantKey: "DEFAULT" }),
+          widgets.renderAgreement({ selector: "#agreement", variantKey: "AGREEMENT" }),
+        ]);
+        setPayEnabled(true);
+      } catch (err) {
+        showPayMsg("결제 수단을 불러오지 못했어요: " + (err.message || err), true);
+        return;
+      }
+
+      // 3) [결제하기] → 토스 결제 진행 → 성공하면 success.html, 실패하면 fail.html
+      const page = (name) => new URL(name, location.href).href;
+      async function pay() {
+        setPayEnabled(false);
+        showPayMsg("");
+        try {
+          await widgets.requestPayment({
+            orderId: "order-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+            orderName: product.name.slice(0, 100),
+            successUrl: page("success.html?productId=" + product.id),
+            failUrl: page("fail.html"),
+            customerEmail: user.email,
+          });
+        } catch (err) {
+          if (err && err.code !== "USER_CANCEL") showPayMsg(err.message || "결제를 진행하지 못했어요.", true);
+        } finally {
+          setPayEnabled(true);
+        }
+      }
+      payButtons.forEach((b) => (b.onclick = pay));
+    })();
+  </script>
+</body>
+</html>

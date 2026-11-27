@@ -10,10 +10,7 @@
   <script src="js/common.js"></script>
 </head>
 <body>
-  <header class="top">
-    <a class="logo" href="index.html">굿즈<span>샵</span></a>
-    <nav id="nav" aria-label="주요 메뉴"></nav>
-  </header>
+  <header class="top"><div class="top-inner" id="top"></div></header>
 
   <main>
     <section class="auth">
@@ -39,9 +36,8 @@
   <script>
     let mode = "login"; // "login" 또는 "signup"
     const $ = (id) => document.getElementById(id);
-    const next = new URLSearchParams(location.search).get("next") || "index.html";
-    // 다른 사이트로 튕겨 나가지 않도록, 우리 페이지 이름만 허용
-    const nextPage = /^[a-z]+\.html$/.test(next) ? next : "index.html";
+    // 로그인 후 돌아갈 페이지 (우리 페이지만 허용)
+    const nextPage = safeNext(new URLSearchParams(location.search).get("next"));
 
     function setMode(m) {
       mode = m;
